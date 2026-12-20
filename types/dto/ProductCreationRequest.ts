@@ -34,7 +34,3 @@ export type ProductCreationRequest = z.infer<typeof ProductCreationRequestSchema
 
 
 
-
-
-
-
