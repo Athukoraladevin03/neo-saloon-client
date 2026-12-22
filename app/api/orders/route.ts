@@ -2,8 +2,12 @@
 import OrderCreationRequestSchema from "@/types/dto/orderCreationRequest";
 import { getUser } from "@/utils/authentication";
 import { getFirstError } from "@/utils/getFirstZodError";
-import { createOrder } from "@/controllers/order/createOrder";
+import {
+    createOrder,
+    OrderError
+} from "@/controllers/order/createOrder";
 import { NextRequest, NextResponse } from "next/server";
+
 
 export async function POST(request: NextRequest) {
 
@@ -80,7 +84,25 @@ export async function POST(request: NextRequest) {
     } catch (error) {
 
         // ==========================================
-        // STEP 6: HANDLE ERRORS
+        // STEP 6: HANDLE CUSTOM ORDER ERRORS
+        // ==========================================
+
+        if (error instanceof OrderError) {
+
+            return NextResponse.json(
+                {
+                    message: error.message
+                },
+                {
+                    status: error.statusCode
+                }
+            );
+
+        }
+
+
+        // ==========================================
+        // STEP 7: HANDLE UNEXPECTED ERRORS
         // ==========================================
 
         console.error("Order creation error:", error);
@@ -93,5 +115,7 @@ export async function POST(request: NextRequest) {
                 status: 500
             }
         );
+
     }
+
 }

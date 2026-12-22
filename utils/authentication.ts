@@ -36,6 +36,10 @@ export async function isPrivilaged(request : NextRequest, privilage : string) : 
          return false
     }
 
+    if(User.privilages.includes("*")){
+        return true
+    }
+
     if(User.privilages.includes(privilage)) {
         return true
     }else{

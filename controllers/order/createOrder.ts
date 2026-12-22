@@ -3,6 +3,30 @@ import prisma from "@/lib/prisma";
 import { OrderCreationRequest } from "@/types/dto/orderCreationRequest";
 import { Prisma } from "@/app/generated/prisma/client";
 
+// ==========================================
+// CUSTOM ORDER ERROR CLASS
+// ==========================================
+
+export class OrderError extends Error {
+
+    constructor(
+        message: string,
+        public statusCode: number = 400
+    ) {
+        super(message);
+
+        this.name = "OrderError";
+
+        Object.setPrototypeOf(this, OrderError.prototype);
+    }
+
+}
+
+
+// ==========================================
+// CREATE ORDER FUNCTION
+// ==========================================
+
 export async function createOrder(
     orderInfo: OrderCreationRequest,
     userId?: string
@@ -37,11 +61,14 @@ export async function createOrder(
                     });
 
                     if (!user) {
-                        throw new Error("User not found");
+                        throw new OrderError("User not found", 404);
                     }
 
                     if (user.status !== "ACTIVE") {
-                        throw new Error("User account is not active");
+                        throw new OrderError(
+                            "User account is not active",
+                            403
+                        );
                     }
                 }
 
@@ -107,20 +134,23 @@ export async function createOrder(
                     const product = productMap.get(item.id);
 
                     if (!product) {
-                        throw new Error(
-                            "One or more products were not found"
+                        throw new OrderError(
+                            "One or more products were not found",
+                            404
                         );
                     }
 
                     if (product.status !== "ACTIVE") {
-                        throw new Error(
-                            `${product.name} is currently unavailable`
+                        throw new OrderError(
+                            `${product.name} is currently unavailable`,
+                            400
                         );
                     }
 
                     if (product.stock < item.qty) {
-                        throw new Error(
-                            `Insufficient stock for ${product.name}`
+                        throw new OrderError(
+                            `Insufficient stock for ${product.name}`,
+                            400
                         );
                     }
                 }
@@ -194,8 +224,9 @@ export async function createOrder(
                     });
 
                     if (result.count === 0) {
-                        throw new Error(
-                            "Product stock has changed. Please try again."
+                        throw new OrderError(
+                            "Product stock has changed. Please try again.",
+                            409
                         );
                     }
                 }
