@@ -70,11 +70,19 @@ model product {
 enum MediaType {
   IMAGE
   VIDEO
+  PDF
+}
+
+
+enum MediaLocation {
+  S3
+  SUPABASE
 }
 
 model Media {
   id String @id @default (uuid())
   url String
+  location MediaLocation @default(SUPABASE)
   type MediaType
   productId String?
   product product? @relation(fields: [productId], references: [id])
