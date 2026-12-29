@@ -116,7 +116,7 @@ export async function POST(request : NextRequest){
                         brand : parsedBody.brand,
                         model : parsedBody.model,
                         media : {
-                            create : parsedBody.media
+                            connect : parsedBody.mediaIds.map((mediaId) => ({id : mediaId}))
                         }
                     }
                 }

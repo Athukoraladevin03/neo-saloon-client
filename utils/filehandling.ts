@@ -23,6 +23,9 @@ export function isValidFile(file: FormDataEntryValue | null): boolean {
         "image/jpg",
         "image/webp",
         "image/gif",
+        "video/mp4",
+        "video/webm",
+        "video/quicktime",
         "application/pdf"
     ];
 
@@ -66,20 +69,30 @@ export async function uploadFileToSupabase(file : File) {
 
    
        
-        const uniqueFileName = randomUUID() + "-" + (file as File).name
+        // Supabase rejects some characters in file names, so keep only safe ones
+        const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_")
+        const uniqueFileName = randomUUID() + "-" + safeName
 
-        
-        try {
-            await supabase.storage.from("media").upload(uniqueFileName, file as File , {
-            contentType : (file as File).type,
-            upsert : false
-        })
-        } catch (error) {
-            if (error instanceof Error)
-            throw new FileUploadError("Error uploading file to Supabase")
+        // upload() does not throw when it fails, it returns an error.
+        // Retry a few times, and never create a media record without a stored file.
+        const maxAttempts = 3
+
+        for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+
+            const { error } = await supabase.storage.from("media").upload(uniqueFileName, file, {
+                contentType : file.type,
+                upsert : true // the name is unique, so this only affects our own retries
+            })
+
+            if (!error) break
+
+            console.error(`Supabase upload failed (attempt ${attempt}/${maxAttempts}):`, error)
+
+            if (attempt === maxAttempts) {
+                throw new FileUploadError("Error uploading file to Supabase")
+            }
         }
 
-        
         try {
             const media = await prisma.media.create({
                 data : {
