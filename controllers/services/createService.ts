@@ -29,48 +29,89 @@ export async function createService(body: ServiceCreationRequest) {
             priorConsultationRequired:
                 body.priorConsultationRequired ?? false,
 
-            // ==========================================
-            // STEP 2: CREATE SERVICE VARIANTS
-            // ==========================================
+            
+            
 
-            ...(body.variants && {
-                variants: {
-                    create: body.variants.map(variant => ({
-                        name: variant.name,
-                        price: variant.price,
-                        priorConsultationRequired:
-                            variant.priorConsultationRequired ?? false
-                    }))
-                }
-            }),
-
-            // ==========================================
-            // STEP 3: CREATE SERVICE MEDIA
-            // ==========================================
-
-            ...(body.media && {
-                media: {
-                    create: body.media.map(media => ({
-                        url: media.url,
-                        type: media.type
-                    }))
-                }
-            })
+            
 
         },
 
-        // Return service with its variants and media
-        include: {
-            variants: true,
-            media: true
-        }
 
     });
 
-    // ==========================================
-    // STEP 4: RETURN CREATED SERVICE
-    // ==========================================
+    if (body.mediaIds && body.mediaIds.length > 0) {
+        
+        for(let i = 0; i < body.mediaIds.length; i ++) {           
+            await prisma.serviceMediaRecord.create({
+                data: {
+                    serviceId : service.id,
+                    mediaId : body.mediaIds[i],
+                    index : i
+                }
+            })
+        }    
+    }
 
-    return service;
+    //check if variants are provided
+    if (body.variants && body.variants.length > 0) {
+
+        for (let variant of body.variants) {
+            
+            const createdVariant = await prisma.variant.create({
+                data: {
+                    name: variant.name,
+                    price: variant.price,
+                    priorConsultationRequired: variant.priorConsultationRequired ,
+                    serviceId: service.id
+                }
+
+            });
+
+            if (variant.mediaIds && variant.mediaIds.length > 0) {
+                
+                for (let i = 0; i < variant.mediaIds.length; i++) {
+                    await prisma.variantMediaRecord.create({
+                        data: {
+                            variantId: createdVariant.id,
+                            mediaId: variant.mediaIds[i],
+                            index: i
+                        }
+                    });
+                }
+            }     
+                
+        }
+    }
+ 
+
+    const createdService = await prisma.service.findUnique({
+        where: {
+            id: service.id
+        },
+        include: {
+            variants: {
+                include: {
+                    media: {
+                        orderBy: {
+                            index: 'asc'
+                        },
+                        include: {
+                            media: true
+                        }
+                    }
+                }    
+            },
+            media: {
+                orderBy: {
+                    index: 'asc'
+                },
+                include: {
+                    media: true
+                }
+            }
+        }
+    })
+
+    return createdService;
 
 }

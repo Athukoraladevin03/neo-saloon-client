@@ -25,19 +25,12 @@ const VariantSchema = z.object({
         .positive("Variant price must be greater than 0"),
 
     priorConsultationRequired: z.boolean()
-        .optional()
+        .optional(),
+
+    mediaIds: z.array(z.string()).default([])
 
 });
 
-// Media validation schema
-const MediaSchema = z.object({
-
-    url: z.string()
-        .url("Please provide a valid media URL"),
-
-    type: MediaTypeEnum
-
-});
 
 // Main service creation request schema
 const ServiceCreationRequestSchema = z.object({
@@ -73,8 +66,8 @@ const ServiceCreationRequestSchema = z.object({
     variants: z.array(VariantSchema)
         .optional(),
 
-    media: z.array(MediaSchema)
-        .optional()
+    mediaIds: z.array(z.string())
+        
 
 });
 

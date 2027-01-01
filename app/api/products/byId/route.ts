@@ -15,6 +15,16 @@ export async function GET(request : NextRequest){
         const product = await prisma.product.findUnique({
             where : {
                 id : id
+            },
+            include : {
+                media : {
+                    orderBy : {
+                        index : "asc"
+                    },
+                    include : {
+                        media : true
+                    }
+                }
             }
         })
 

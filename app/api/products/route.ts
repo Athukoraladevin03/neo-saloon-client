@@ -33,7 +33,15 @@ export async function GET(request : NextRequest) {
             skip : (params.pageNumber - 1) * params.pageSize,
             take : params.pageSize,
             include : {
-                media : true
+                media : {
+                    orderBy : {
+                        index : "asc"
+                    },
+                    include : {
+                        media : true
+                    }
+                    
+                }
             },
             where : {
                 NOT : {
@@ -70,7 +78,15 @@ export async function GET(request : NextRequest) {
             skip : (params.pageNumber - 1) * params.pageSize,
             take : params.pageSize,
             include : {
-                media : true
+                media : {
+                    orderBy : {
+                        index : "asc"
+                    },
+                    include : {
+                        media : true
+                    }
+                    
+                }
             },
             where : {
                 status : ProductStatus.ACTIVE
@@ -93,77 +109,102 @@ export async function GET(request : NextRequest) {
     }
 }
 
-export async function POST(request : NextRequest){
+export async function POST(request: NextRequest) {
 
     const hasPrivilage = await isPrivilaged(request, "products:add")
 
-    if(hasPrivilage){
+    if (hasPrivilage) {
 
-        try{
+        try {
             const body = await request.json()
             const parsedBody = ProductCreationRequestSchema.parse(body)
 
-            await prisma.product.create(
-                {
-                    data : {
-                        sku : parsedBody.sku,
-                        name : parsedBody.name,
-                        altNames : parsedBody.altNames,
-                        description : parsedBody.description,
-                        stock : parsedBody.stock,
-                        status : parsedBody.status,
-                        price : parsedBody.price,
-                        brand : parsedBody.brand,
-                        model : parsedBody.model,
-                        media : {
-                            connect : parsedBody.mediaIds.map((mediaId) => ({id : mediaId}))
+            await prisma.$transaction(async (tx) => {
+
+                const product = await prisma.product.create(
+                    {
+                        data: {
+                            sku: parsedBody.sku,
+                            name: parsedBody.name,
+                            altNames: parsedBody.altNames,
+                            description: parsedBody.description,
+                            stock: parsedBody.stock,
+                            status: parsedBody.status,
+                            price: parsedBody.price,
+                            brand: parsedBody.brand,
+                            model: parsedBody.model
                         }
                     }
+                )
+
+                //create media records if media is provided
+                const mediaIds:string[] = body.mediaIds
+
+                if(mediaIds != null && mediaIds.length > 0){
+
+                    for(const mediaId of mediaIds){
+
+                        const ifExists = await prisma.media.findUnique({
+                            where : {
+                                id : mediaId
+                            }
+                        })
+
+                        if(ifExists == null){
+                            continue
+                        }
+
+                        
+                    }
                 }
-            )    
+
+                if (parsedBody.mediaIds.length > 0) {
+                    await prisma.productMediaRecord.createMany({
+                        data: parsedBody.mediaIds.map((mediaId) => ({
+                            productId: product.id,
+                            mediaId: mediaId
+                        }))
+                    })
+                }
+
+            })
 
             return NextResponse.json(
                 {
-                    message : "Product Created Successfully"    
+                    message: "Product Created Successfully"
                 },
                 {
-                    status : 201
+                    status: 201
                 }
             )
 
-            
+        } catch (error) {
 
-
-
-        }catch(error){
-
-            if(error instanceof z.ZodError){
+            if (error instanceof z.ZodError) {
 
                 return NextResponse.json(
                     {
-                        message : error.issues[0]?.message ?? "Invalid Input",
+                        message: error.issues[0]?.message ?? "Invalid Input",
                     },
                     {
-                        status : 400
+                        status: 400
                     }
                 )
             }
 
             return NextResponse.json(
                 {
-                    message : "Internal Server Error"
+                    message: "Internal Server Error"
                 },
                 {
-                    status : 500
+                    status: 500
                 }
             )
 
         }
-        
-       
-        
-    }else{
-        return NextResponse.json({message : "You do not have the required privilage to add a product"}, {status : 403})
+
+    } else {
+        return NextResponse.json({ message: "You do not have the required privilage to add a product" }, { status: 403 })
     }
 }
 
@@ -287,36 +328,37 @@ export async function PUT(request : NextRequest){
             }
         })
 
-        if (parsedBody.media != null && parsedBody.media.length > 0){
+        if(parsedBody.mediaIds != null) {
 
-            const parsedMediaArray = MediaArraySchema.parse(parsedBody.media)
-            
-            await prisma.media.deleteMany({
+            //delete all existing media records for this product
+            await prisma.productMediaRecord.deleteMany({
                 where : {
                     productId : id
                 }
             })
 
-            await prisma.product.update({
-                where : {
-                    id : id
-                },
-                data : {
-                    media : {
-                        create : parsedMediaArray
-                    }
-                }
-            })
-        }
+            //create new media records for this product
+            for(let i = 0; i < parsedBody.mediaIds.length; i++){
 
-        return NextResponse.json(
-            {
-                message : " Product updated successfully"
-            },
-            {
-                status : 200
+                const ifExists = await prisma.media.findUnique({
+                    where : {
+                        id : parsedBody.mediaIds[i]
+                    }
+                })
+
+                if(!ifExists){
+                    continue
+                }
+
+                await prisma.productMediaRecord.create({
+                    data : {
+                        productId : id,
+                        mediaId : parsedBody.mediaIds[i],
+                        index : i
+                    }
+                })
             }
-        )    
+        }
           
 
     }catch(error){

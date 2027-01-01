@@ -62,10 +62,20 @@ model product {
   compareAt Float?
   brand String?
   model String?
-  media Media[]
   orderItems OrderItem[]
   cartItems CartItem[]
+  media ProductMediaRecord[]
 }
+
+model ProductMediaRecord{
+  id String @id @default(uuid())
+  productId String 
+  mediaId String
+  index Int?
+  product product @relation(fields : [productId], references: [id])
+  media Media @relation(fields : [mediaId], references: [id])
+}
+
 
 enum MediaType {
   IMAGE
@@ -80,16 +90,16 @@ enum MediaLocation {
 }
 
 model Media {
+  index Int @default(0)
   id String @id @default (uuid())
   url String
   location MediaLocation @default(SUPABASE)
   type MediaType
-  productId String?
-  product product? @relation(fields: [productId], references: [id])
-  serviceId String?
-  service Service? @relation(fields: [serviceId], references: [id])
-  variantId String?
-  variant Variant? @relation(fields: [variantId], references: [id])
+  productMedia ProductMediaRecord[]
+  serviceMedia ServiceMediaRecord[]
+  variantMedia VariantMediaRecord[]
+
+  
 }
 
 enum OrderDeliveryStatus {
@@ -197,6 +207,24 @@ enum ServiceStatus {
   DELETED
 }
 
+model ServiceMediaRecord{
+  id String @id @default(uuid())
+  serviceId String
+  mediaId String
+  index Int
+  service Service @relation(fields : [serviceId], references: [id])
+  media Media @relation(fields : [mediaId], references: [id])
+}
+
+model VariantMediaRecord{
+  id String @id @default(uuid())
+  variantId String
+  mediaId String
+  index Int
+  variant Variant @relation(fields : [variantId], references: [id])
+  media Media @relation(fields : [mediaId], references: [id])
+}
+
 model Service {
   id String @id @default(uuid())
   name String
@@ -207,18 +235,19 @@ model Service {
   status ServiceStatus @default(ACTIVE)
   variants Variant[]
   priorConsultationRequired Boolean @default(false)
-  media Media[]
   appointmentServices AppointmentService[]
+  media ServiceMediaRecord[]
+  
 }
 
 model Variant {
   id String @id @default(uuid())
   name String
   priorConsultationRequired Boolean @default(false)
-  media Media[]
   price Decimal
   serviceId String
   service Service @relation(fields: [serviceId], references: [id])
+  media VariantMediaRecord[]
 }
 
 enum AppointmentStatus {
